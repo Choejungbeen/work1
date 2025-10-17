@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AVL Tree Demo</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .page { padding: 16px 30px; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+      .controls input[type="number"], .controls input[type="text"] { padding: 6px 8px; width: 220px; }
+      .controls button { padding: 6px 10px; font-weight: 600; }
+      .metrics { margin: 8px 0; font-weight: 600; }
+      .traversals { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+      .traversals .card { border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; background: #fafafa; }
+      .svg-wrap { width: 100%; border: 1px solid #eee; border-radius: 8px; background: #fff; }
+      svg { width: 100%; height: auto; display: block; }
+      .node { fill: #0ea5e9; stroke: #0369a1; stroke-width: 2; }
+      .node.search-hit { fill: #22c55e; stroke: #15803d; }
+      .edge { stroke: #94a3b8; stroke-width: 2; }
+      .label { font: 12px sans-serif; fill: white; dominant-baseline: middle; text-anchor: middle; pointer-events: none; }
+      .badge { font: 10px sans-serif; fill: #0369a1; }
+      .note { color: #555; font-size: 12px; }
+    </style>
+    <script defer src="avl.js"></script>
+  </head>
+  <body>
+    <nav class="navbar">
+      <div class="container">
+        <div class="logo">My Workplace</div>
+        <ul class="nav">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="LoginRegister.html">Login/Register</a></li>
+          <li><a href="Timetable.html">Timetable</a></li>
+          <li><a href="Media.html">Media</a></li>
+          <li><a href="AVL.html">AVL Tree</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <div class="page">
+      <h2>AVL Tree Interactive Demo</h2>
+
+      <div class="controls">
+        <input id="keyInput" type="number" step="1" placeholder="Enter integer key" />
+        <button id="insertBtn">Insert</button>
+        <button id="deleteBtn">Delete</button>
+        <button id="searchBtn">Search</button>
+        <button id="clearBtn">Clear</button>
+      </div>
+
+      <div class="controls">
+        <input id="seqInput" type="text" placeholder="Sequence (e.g. 10, 20, 30, 40)" />
+        <button id="buildSeqBtn">Build from sequence</button>
+        <button id="randomBtn">Insert 10 random</button>
+        <span class="note">Duplicates are ignored to keep set semantics.</span>
+      </div>
+
+      <div class="metrics">
+        <span>Size: <span id="sizeVal">0</span></span>
+        <span style="margin-left:16px;">Height: <span id="heightVal">0</span></span>
+      </div>
+
+      <div class="traversals">
+        <div class="card">In-order: <span id="inorderVal">[]</span></div>
+        <div class="card">Pre-order: <span id="preorderVal">[]</span></div>
+        <div class="card">Post-order: <span id="postorderVal">[]</span></div>
+        <div class="card">Level-order: <span id="levelorderVal">[]</span></div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="treeSvg" viewBox="0 0 800 400" preserveAspectRatio="xMidYMin meet"></svg>
+      </div>
+    </div>
+
+    <script>
+      window.addEventListener('DOMContentLoaded', function () {
+        const tree = new window.AVLTree();
+        const keyInput = document.getElementById('keyInput');
+        const insertBtn = document.getElementById('insertBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+        const searchBtn = document.getElementById('searchBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const seqInput = document.getElementById('seqInput');
+        const buildSeqBtn = document.getElementById('buildSeqBtn');
+        const randomBtn = document.getElementById('randomBtn');
+        const svg = document.getElementById('treeSvg');
+
+        const sizeVal = document.getElementById('sizeVal');
+        const heightVal = document.getElementById('heightVal');
+        const inorderVal = document.getElementById('inorderVal');
+        const preorderVal = document.getElementById('preorderVal');
+        const postorderVal = document.getElementById('postorderVal');
+        const levelorderVal = document.getElementById('levelorderVal');
+
+        function parseIntStrict(value) {
+          if (value === null || value === undefined || value === '') return null;
+          const n = Number(value);
+          if (!Number.isFinite(n) || !Number.isInteger(n)) return null;
+          return n;
+        }
+
+        function updateMetrics() {
+          sizeVal.textContent = String(tree.size());
+          heightVal.textContent = String(tree.maxDepth());
+          inorderVal.textContent = JSON.stringify(tree.inOrder());
+          preorderVal.textContent = JSON.stringify(tree.preOrder());
+          postorderVal.textContent = JSON.stringify(tree.postOrder());
+          levelorderVal.textContent = JSON.stringify(tree.levelOrder());
+        }
+
+        function render() {
+          while (svg.firstChild) svg.removeChild(svg.firstChild);
+          if (!tree.root) {
+            svg.setAttribute('viewBox', '0 0 800 120');
+            const msg = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            msg.setAttribute('x', '400');
+            msg.setAttribute('y', '60');
+            msg.setAttribute('text-anchor', 'middle');
+            msg.setAttribute('dominant-baseline', 'middle');
+            msg.setAttribute('fill', '#64748b');
+            msg.textContent = 'Tree is empty';
+            svg.appendChild(msg);
+            return;
+          }
+
+          const dx = 64; // horizontal spacing per in-order index
+          const dy = 90; // vertical spacing per depth level
+          const margin = 30;
+          let currentIndex = 0;
+
+          function assignPositions(node, depth) {
+            if (!node) return;
+            assignPositions(node.left, depth + 1);
+            node._xUnit = currentIndex++;
+            node._depthUnit = depth;
+            assignPositions(node.right, depth + 1);
+          }
+
+          assignPositions(tree.root, 0);
+
+          const totalNodes = tree.size();
+          const width = Math.max(2 * margin + (Math.max(totalNodes - 1, 0)) * dx + 60, 320);
+          const height = Math.max(2 * margin + (Math.max(tree.maxDepth() - 1, 0)) * dy + 120, 200);
+          svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+          function coordX(node) { return margin + node._xUnit * dx; }
+          function coordY(node) { return margin + node._depthUnit * dy; }
+
+          function drawEdge(parent, child) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', String(coordX(parent)));
+            line.setAttribute('y1', String(coordY(parent)));
+            line.setAttribute('x2', String(coordX(child)));
+            line.setAttribute('y2', String(coordY(child)));
+            line.setAttribute('class', 'edge');
+            svg.appendChild(line);
+          }
+
+          (function drawEdges(node) {
+            if (!node) return;
+            if (node.left) drawEdge(node, node.left);
+            if (node.right) drawEdge(node, node.right);
+            drawEdges(node.left);
+            drawEdges(node.right);
+          })(tree.root);
+
+          (function drawNodes(node) {
+            if (!node) return;
+            const cx = coordX(node);
+            const cy = coordY(node);
+
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('cx', String(cx));
+            circle.setAttribute('cy', String(cy));
+            circle.setAttribute('r', '18');
+            circle.setAttribute('class', 'node');
+            circle.setAttribute('data-key', String(node.key));
+            svg.appendChild(circle);
+
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('x', String(cx));
+            text.setAttribute('y', String(cy));
+            text.setAttribute('class', 'label');
+            text.textContent = String(node.key);
+            svg.appendChild(text);
+
+            const badge = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            badge.setAttribute('x', String(cx + 20));
+            badge.setAttribute('y', String(cy - 20));
+            badge.setAttribute('class', 'badge');
+            badge.textContent = `h=${node.height}`;
+            svg.appendChild(badge);
+
+            drawNodes(node.left);
+            drawNodes(node.right);
+          })(tree.root);
+        }
+
+        function update() {
+          updateMetrics();
+          render();
+        }
+
+        insertBtn.addEventListener('click', () => {
+          const n = parseIntStrict(keyInput.value);
+          if (n === null) return;
+          tree.insert(n);
+          update();
+          keyInput.select();
+        });
+
+        deleteBtn.addEventListener('click', () => {
+          const n = parseIntStrict(keyInput.value);
+          if (n === null) return;
+          tree.delete(n);
+          update();
+          keyInput.select();
+        });
+
+        searchBtn.addEventListener('click', () => {
+          const n = parseIntStrict(keyInput.value);
+          if (n === null) return;
+          const found = tree.contains(n);
+          update();
+          if (found) {
+            const circle = svg.querySelector(`circle[data-key="${n}"]`);
+            if (circle) {
+              circle.classList.add('search-hit');
+              setTimeout(() => circle.classList.remove('search-hit'), 1200);
+            }
+          }
+          keyInput.select();
+        });
+
+        clearBtn.addEventListener('click', () => {
+          tree.clear();
+          update();
+        });
+
+        buildSeqBtn.addEventListener('click', () => {
+          const raw = seqInput.value.trim();
+          if (!raw) return;
+          const parts = raw.split(/[ ,;\n\t]+/).map((s) => s.trim()).filter(Boolean);
+          tree.clear();
+          for (const p of parts) {
+            const n = parseIntStrict(p);
+            if (n !== null) tree.insert(n);
+          }
+          update();
+        });
+
+        randomBtn.addEventListener('click', () => {
+          for (let i = 0; i < 10; i++) {
+            const n = Math.floor(Math.random() * 100);
+            tree.insert(n);
+          }
+          update();
+        });
+
+        // Seed with a simple example
+        [10, 20, 30, 40, 50, 25].forEach((x) => tree.insert(x));
+        update();
+      });
+    </script>
+  </body>
+</html>
