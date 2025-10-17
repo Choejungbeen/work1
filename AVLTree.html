@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AVL Tree Demo</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      .container { max-width: 960px; margin: 0 auto; padding: 20px; }
+      .controls { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+      .controls input { padding: 6px 10px; }
+      .controls button { padding: 6px 12px; cursor: pointer; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+      .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+      pre { background: #f6f8fa; padding: 8px; border-radius: 6px; overflow: auto; }
+      .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #222; color: white; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar">
+      <div class="container">
+        <div class="logo">My Workplace</div>
+        <ul class="nav">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="LoginRegister.html">Login/Register</a></li>
+          <li><a href="Timetable.html">Timetable</a></li>
+          <li><a href="Media.html">Media</a></li>
+          <li><a href="AVLTree.html">AVL Tree</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <div class="container">
+      <h1>AVL Tree Demo <span class="badge" id="sizeBadge">size: 0</span></h1>
+
+      <div class="controls">
+        <input id="keyInput" type="number" placeholder="Key (number)" />
+        <button id="insertBtn">Insert</button>
+        <button id="deleteBtn">Delete</button>
+        <button id="searchBtn">Search</button>
+        <button id="clearBtn">Clear</button>
+        <button id="randomBtn">Insert 10 Random</button>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <strong>Height</strong>
+          <pre id="heightOut">0</pre>
+        </div>
+        <div class="card">
+          <strong>Inorder (sorted)</strong>
+          <pre id="inorderOut">[]</pre>
+        </div>
+        <div class="card">
+          <strong>Preorder</strong>
+          <pre id="preorderOut">[]</pre>
+        </div>
+        <div class="card">
+          <strong>Postorder</strong>
+          <pre id="postorderOut">[]</pre>
+        </div>
+        <div class="card">
+          <strong>Level order (BFS)</strong>
+          <pre id="levelOut">[]</pre>
+        </div>
+        <div class="card">
+          <strong>Min / Max</strong>
+          <pre id="minmaxOut">-</pre>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { AVLTree } from './avl.js';
+
+      const tree = new AVLTree();
+
+      const keyInput = document.getElementById('keyInput');
+      const insertBtn = document.getElementById('insertBtn');
+      const deleteBtn = document.getElementById('deleteBtn');
+      const searchBtn = document.getElementById('searchBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const randomBtn = document.getElementById('randomBtn');
+
+      const inorderOut = document.getElementById('inorderOut');
+      const preorderOut = document.getElementById('preorderOut');
+      const postorderOut = document.getElementById('postorderOut');
+      const levelOut = document.getElementById('levelOut');
+      const heightOut = document.getElementById('heightOut');
+      const minmaxOut = document.getElementById('minmaxOut');
+      const sizeBadge = document.getElementById('sizeBadge');
+
+      function refresh() {
+        inorderOut.textContent = JSON.stringify(tree.inorder());
+        preorderOut.textContent = JSON.stringify(tree.preorder());
+        postorderOut.textContent = JSON.stringify(tree.postorder());
+        levelOut.textContent = JSON.stringify(tree.levelOrder());
+        heightOut.textContent = String(tree.height());
+        minmaxOut.textContent = `min: ${tree.min()}  max: ${tree.max()}`;
+        sizeBadge.textContent = `size: ${tree.size()}`;
+      }
+
+      function parseKey() {
+        const v = Number(keyInput.value);
+        if (Number.isNaN(v)) return null;
+        return v;
+      }
+
+      insertBtn.addEventListener('click', () => {
+        const k = parseKey();
+        if (k === null) return alert('Enter a numeric key');
+        tree.insert(k);
+        refresh();
+      });
+
+      deleteBtn.addEventListener('click', () => {
+        const k = parseKey();
+        if (k === null) return alert('Enter a numeric key');
+        const ok = tree.delete(k);
+        if (!ok) alert('Key not found');
+        refresh();
+      });
+
+      searchBtn.addEventListener('click', () => {
+        const k = parseKey();
+        if (k === null) return alert('Enter a numeric key');
+        const found = tree.has(k);
+        alert(found ? 'Found' : 'Not found');
+      });
+
+      clearBtn.addEventListener('click', () => {
+        tree.clear();
+        refresh();
+      });
+
+      randomBtn.addEventListener('click', () => {
+        for (let i = 0; i < 10; i++) {
+          tree.insert(Math.floor(Math.random() * 100));
+        }
+        refresh();
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>
